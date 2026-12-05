@@ -1,0 +1,33 @@
+NOTICE — RiraLicense
+====================
+
+Copyright (C) 2026 RiraLab — Rizaru Desu. All rights reserved.
+
+Distribution & Licensing Model
+------------------------------
+1. Server & Control Plane Container Images (`rira-license-api`, `rira-license-app`, `rira-license-web`)
+   - The core server, Control Plane UI, and landing page source code are proprietary
+     software owned by RiraLab — Rizaru Desu.
+   - Pre-built container images are published publicly on GitHub Container Registry
+     (GHCR) for free self-hosted Community Edition deployment via Docker Compose.
+   - Redistribution, reverse engineering, or commercial resale of the core server
+     binaries/images as a competing hosted service is prohibited without written permission.
+
+2. Official Client SDKs (`sdk/go/` and `sdk/js/`)
+   - The official client SDKs (`github.com/rizarudesu/RIRA-License/sdk/go` and
+     `@riralicense/sdk`) are open-source under the MIT License (see `sdk/LICENSE`).
+   - You may freely embed and distribute the client SDKs inside proprietary or
+     open-source applications.
+
+Ownership & Trademarks
+----------------------
+- The "RiraLicense" name, logo, and related brand identity ("RiraLab") are
+  trademarks of RiraLab — Rizaru Desu.
+- You MUST retain all original copyright notices and MUST NOT claim ownership,
+  originality, or official endorsement by RiraLab.
+
+Contact
+-------
+- Author : RiraLab — Rizaru Desu
+- Email  : hello@rizarudesu.my.id
+- GitHub : https://github.com/rizarudesu/RIRA-License
