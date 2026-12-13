@@ -13,9 +13,9 @@ Distribution & Licensing Model
    - Redistribution, reverse engineering, or commercial resale of the core server
      binaries/images as a competing hosted service is prohibited without written permission.
 
-2. Official Client SDKs (`sdk/go/` and `sdk/js/`)
-   - The official client SDKs (`github.com/rizarudesu/RIRA-License/sdk/go` and
-     `@riralicense/sdk`) are open-source under the MIT License (see `sdk/LICENSE`).
+2. Official Client SDKs (`sdk/`)
+   - The Go, JavaScript/TypeScript, React Native, Rust and .NET SDKs are
+     open-source under the MIT License (see `sdk/LICENSE`).
    - You may freely embed and distribute the client SDKs inside proprietary or
      open-source applications.
 

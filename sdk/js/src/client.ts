@@ -7,11 +7,9 @@ import {
 	OFFLINE_GRANT_PREFIX,
 	VALIDATION_TOKEN_PREFIX,
 	VALIDATION_TOKEN_PREFIX_V2,
-	generateRandomNonceHex,
-	importEd25519PublicKey,
-	verifySignedToken,
-	verifySignedTokenWithPrefix
-} from './crypto';
+	type VerifiedSignedToken
+} from './tokens.js';
+import { generateRandomNonceHex, importEd25519PublicKey, verifySignedTokenWithPrefix } from './crypto.js';
 import {
 	type ActivateOptions,
 	type ActivateResult,
@@ -26,7 +24,7 @@ import {
 	type ValidateOptions,
 	type ValidateResult,
 	type VerifyOfflineOptions
-} from './types';
+} from './types.js';
 
 const DEFAULT_VALIDATION_MAX_AGE_MS = 5 * 60 * 1000;
 const DEFAULT_CLOCK_SKEW_MS = 30 * 1000;
@@ -36,7 +34,7 @@ export class RiraLicense {
 	private readonly productId?: string;
 	private readonly workspaceId?: string;
 	private readonly apiKey?: string;
-	private readonly publicKeyRaw?: string;
+	protected readonly publicKeyRaw?: string;
 	private readonly verifySignaturesByDefault: boolean;
 	private readonly strictV2: boolean;
 	private readonly validationMaxAgeMs: number;
@@ -65,15 +63,11 @@ export class RiraLicense {
 
 	/** Fetches the server's Ed25519 public key bundle via `GET /api/v1/public-key`, scoped by workspaceId or productId. */
 	async getPublicKey(options: { productId?: string; workspaceId?: string } = {}): Promise<PublicKeyInfo> {
-		const params = new URLSearchParams();
 		const wsId = options.workspaceId?.trim() || this.workspaceId;
 		const prodId = options.productId?.trim() || this.productId;
-		if (wsId) {
-			params.set('workspaceId', wsId);
-		} else if (prodId) {
-			params.set('productId', prodId);
-		}
-		const qs = params.toString();
+		const qs = wsId
+			? `workspaceId=${encodeURIComponent(wsId)}`
+			: prodId ? `productId=${encodeURIComponent(prodId)}` : '';
 		const path = qs ? `/api/v1/public-key?${qs}` : '/api/v1/public-key';
 		return this.request<PublicKeyInfo>('GET', path);
 	}
@@ -94,14 +88,17 @@ export class RiraLicense {
 
 		const shouldVerify =
 			options.verifySignature ?? Boolean(this.publicKeyRaw && this.verifySignaturesByDefault);
+		if (shouldVerify && !this.publicKeyRaw) {
+			throw new RiraLicenseError('publicKey is required for cryptographic verification');
+		}
 		let nonce = options.nonce?.trim() || undefined;
 		if (shouldVerify && !nonce) {
-			nonce = generateRandomNonceHex(16);
+			nonce = this.generateNonce();
 		}
 
 		let activationToken = options.activationToken?.trim() || undefined;
 		if (!activationToken && deviceFingerprint) {
-			activationToken = this.getCachedActivationToken(licenseKey, deviceFingerprint);
+			activationToken = this.activationTokens.get(this.binding(productId, licenseKey, deviceFingerprint));
 		}
 
 		const res = await this.request<ValidateResult>('POST', '/api/v1/validate', {
@@ -118,53 +115,13 @@ export class RiraLicense {
 			if (!res.token) {
 				throw new RiraLicenseError('Validation response did not include a signed token');
 			}
-			const key = await this.getVerificationKey();
-			const allowedPrefixes = this.strictV2
-				? [VALIDATION_TOKEN_PREFIX_V2]
-				: [VALIDATION_TOKEN_PREFIX_V2, VALIDATION_TOKEN_PREFIX];
-			const { prefix, payload: verified } = await verifySignedTokenWithPrefix<SignedValidationPayload>(
-				key,
-				allowedPrefixes,
-				res.token
-			);
-
+			const verified = await this.verifyValidationClaims(res.token, productId, nonce);
 			if (verified.licenseKey.trim().toUpperCase() !== licenseKey) {
 				throw new RiraLicenseError('Signed validation token licenseKey mismatch');
 			}
 			if (deviceFingerprint && (verified.deviceFingerprint?.trim() ?? '') !== deviceFingerprint) {
 				throw new RiraLicenseError('Signed validation token deviceFingerprint mismatch');
 			}
-			if (this.workspaceId && (verified.workspaceId?.trim() ?? '') !== this.workspaceId) {
-				throw new RiraLicenseError('Signed validation token workspaceId mismatch');
-			}
-
-			if (prefix === VALIDATION_TOKEN_PREFIX_V2) {
-				const isUnscopedNotFound =
-					!verified.valid &&
-					verified.reason === 'license_not_found' &&
-					!verified.productId &&
-					!verified.productSlug;
-				if (!isUnscopedNotFound && verified.productId !== productId && verified.productSlug !== productId) {
-					throw new RiraLicenseError('Signed validation token productId mismatch');
-				}
-				if (nonce && verified.nonce !== nonce) {
-					throw new RiraLicenseError('Signed validation token nonce mismatch');
-				}
-			} else {
-				if (
-					(verified.productId || verified.productSlug) &&
-					verified.productId !== productId &&
-					verified.productSlug !== productId
-				) {
-					throw new RiraLicenseError('Signed validation token productId mismatch');
-				}
-				if (nonce && verified.nonce && verified.nonce !== nonce) {
-					throw new RiraLicenseError('Signed validation token nonce mismatch');
-				}
-			}
-
-			this.verifyValidationTokenFreshness(prefix, verified);
-
 			if (res.valid !== verified.valid) {
 				throw new RiraLicenseError('Signed validation token valid mismatch');
 			}
@@ -186,8 +143,8 @@ export class RiraLicense {
 			res.tokenExpiresAt = verified.tokenExpiresAt;
 		}
 
-		if (res.activationToken && deviceFingerprint) {
-			this.setCachedActivationToken(licenseKey, deviceFingerprint, res.activationToken);
+		if (res.valid && res.activationToken && deviceFingerprint) {
+			this.activationTokens.set(this.binding(productId, licenseKey, deviceFingerprint), res.activationToken);
 		}
 
 		return res;
@@ -207,10 +164,11 @@ export class RiraLicense {
 			licenseKey,
 			deviceFingerprint,
 			deviceName: options.deviceName?.trim() || undefined,
-			activationToken: options.activationToken?.trim() || undefined
+			activationToken: options.activationToken?.trim() ||
+				this.activationTokens.get(this.binding(productId, licenseKey, deviceFingerprint))
 		});
-		if (res.activationToken && deviceFingerprint) {
-			this.setCachedActivationToken(licenseKey, deviceFingerprint, res.activationToken);
+		if (res.activated && res.activationToken && deviceFingerprint) {
+			this.activationTokens.set(this.binding(productId, licenseKey, deviceFingerprint), res.activationToken);
 		}
 		return res;
 	}
@@ -224,7 +182,8 @@ export class RiraLicense {
 		const licenseKey = options.licenseKey.trim().toUpperCase();
 		const deviceFingerprint = options.deviceFingerprint.trim();
 		const activationToken =
-			options.activationToken?.trim() || this.getCachedActivationToken(licenseKey, deviceFingerprint);
+			options.activationToken?.trim() ||
+			this.activationTokens.get(this.binding(productId, licenseKey, deviceFingerprint));
 
 		const res = await this.request<DeactivateResult>('POST', '/api/v1/deactivate', {
 			productId,
@@ -232,7 +191,7 @@ export class RiraLicense {
 			deviceFingerprint,
 			activationToken
 		});
-		this.clearCachedActivationToken(licenseKey, deviceFingerprint);
+		if (res.deactivated) this.activationTokens.delete(this.binding(productId, licenseKey, deviceFingerprint));
 		return res;
 	}
 
@@ -245,8 +204,10 @@ export class RiraLicense {
 		options: VerifyOfflineOptions = {}
 	): Promise<OfflineGrantPayload> {
 		const rawToken = extractOfflineToken(tokenOrBundle);
-		const key = await this.getVerificationKey();
-		const payload = await verifySignedToken<OfflineGrantPayload>(key, OFFLINE_GRANT_PREFIX, rawToken);
+		const { payload } = await this.verifyToken<OfflineGrantPayload>([OFFLINE_GRANT_PREFIX], rawToken);
+		if (payload.version !== OFFLINE_GRANT_PREFIX) {
+			throw new RiraLicenseError('Offline license grant version mismatch');
+		}
 
 		if (payload.status !== 'ACTIVE' && payload.status !== 'TRIAL') {
 			throw new RiraLicenseError(`Offline license status is not active: ${payload.status}`);
@@ -298,55 +259,68 @@ export class RiraLicense {
 
 	/** Verifies an Ed25519 signed validation token (`rira_val_v2.<payload>.<sig>`, or `rira_val_v1` unless `strictV2` is enabled), including freshness checks. */
 	async verifyValidationToken(token: string): Promise<SignedValidationPayload> {
-		const key = await this.getVerificationKey();
-		const allowedPrefixes = this.strictV2
+		return this.verifyValidationClaims(token, this.productId);
+	}
+
+	private async verifyValidationClaims(
+		token: string,
+		productId?: string,
+		nonce?: string
+	): Promise<SignedValidationPayload> {
+		const allowed = this.strictV2
 			? [VALIDATION_TOKEN_PREFIX_V2]
 			: [VALIDATION_TOKEN_PREFIX_V2, VALIDATION_TOKEN_PREFIX];
-		const { prefix, payload } = await verifySignedTokenWithPrefix<SignedValidationPayload>(
-			key,
-			allowedPrefixes,
-			token
-		);
+		const { prefix, payload } = await this.verifyToken<SignedValidationPayload>(allowed, token);
+		const legacy = prefix === VALIDATION_TOKEN_PREFIX;
+		if (
+			(payload.version ?? VALIDATION_TOKEN_PREFIX) !== prefix ||
+			typeof payload.valid !== 'boolean' ||
+			!payload.licenseKey
+		) {
+			throw new RiraLicenseError('Signed validation token version or claims mismatch');
+		}
+		if (this.workspaceId && payload.workspaceId !== this.workspaceId) {
+			throw new RiraLicenseError('Signed validation token workspaceId mismatch');
+		}
+		const allowMissingProduct = legacy || (!payload.valid && payload.reason === 'license_not_found');
+		const unscoped = !payload.productId && !payload.productSlug;
+		if (
+			productId &&
+			!(allowMissingProduct && unscoped) &&
+			payload.productId !== productId &&
+			payload.productSlug !== productId
+		) {
+			throw new RiraLicenseError('Signed validation token productId mismatch');
+		}
+		if (nonce && (!legacy || payload.nonce) && payload.nonce !== nonce) {
+			throw new RiraLicenseError('Signed validation token nonce mismatch');
+		}
 		this.verifyValidationTokenFreshness(prefix, payload);
 		return payload;
 	}
 
 	private verifyValidationTokenFreshness(prefix: string, verified: SignedValidationPayload): void {
 		const nowMs = this.nowFn().getTime();
-		if (verified.tokenExpiresAt) {
-			const expMs = Date.parse(verified.tokenExpiresAt);
-			if (Number.isNaN(expMs)) {
-				throw new RiraLicenseError('Invalid signed validation token tokenExpiresAt');
-			}
-			if (nowMs > expMs + DEFAULT_CLOCK_SKEW_MS) {
-				throw new RiraLicenseError('Signed validation token has expired');
-			}
-			return;
+		const issuedMs = Date.parse(verified.issuedAt);
+		if (Number.isNaN(issuedMs) || issuedMs > nowMs + DEFAULT_CLOCK_SKEW_MS) {
+			throw new RiraLicenseError('Invalid signed validation token issuedAt');
 		}
-		if (prefix === VALIDATION_TOKEN_PREFIX_V2) {
+		if (!verified.tokenExpiresAt && prefix === VALIDATION_TOKEN_PREFIX_V2) {
 			throw new RiraLicenseError('Signed v2 validation token is missing tokenExpiresAt');
 		}
-		if (this.validationMaxAgeMs > 0 && verified.issuedAt) {
-			const issuedMs = Date.parse(verified.issuedAt);
-			if (Number.isNaN(issuedMs)) {
-				throw new RiraLicenseError('Invalid signed validation token issuedAt');
-			}
-			if (nowMs - issuedMs > this.validationMaxAgeMs + DEFAULT_CLOCK_SKEW_MS) {
-				throw new RiraLicenseError('Signed validation token has expired');
-			}
+		const expMs = verified.tokenExpiresAt
+			? Date.parse(verified.tokenExpiresAt)
+			: issuedMs + this.validationMaxAgeMs;
+		if (Number.isNaN(expMs)) {
+			throw new RiraLicenseError('Invalid signed validation token tokenExpiresAt');
+		}
+		if (expMs < issuedMs || nowMs > expMs + DEFAULT_CLOCK_SKEW_MS) {
+			throw new RiraLicenseError('Signed validation token has expired');
 		}
 	}
 
-	private getCachedActivationToken(licenseKey: string, deviceFingerprint: string): string | undefined {
-		return this.activationTokens.get(`${licenseKey}|${deviceFingerprint}`);
-	}
-
-	private setCachedActivationToken(licenseKey: string, deviceFingerprint: string, token: string): void {
-		this.activationTokens.set(`${licenseKey}|${deviceFingerprint}`, token);
-	}
-
-	private clearCachedActivationToken(licenseKey: string, deviceFingerprint: string): void {
-		this.activationTokens.delete(`${licenseKey}|${deviceFingerprint}`);
+	private binding(productId: string, licenseKey: string, fingerprint: string): string {
+		return JSON.stringify([productId, licenseKey, fingerprint]);
 	}
 
 	/** Checks whether an entitlement flag is included in a validation result, offline payload, or string list. */
@@ -356,6 +330,14 @@ export class RiraLicense {
 	): boolean {
 		const list = Array.isArray(source) ? source : source.entitlements;
 		return Array.isArray(list) && list.includes(entitlement);
+	}
+
+	protected generateNonce(): string {
+		return generateRandomNonceHex(16);
+	}
+
+	protected async verifyToken<T>(prefixes: string[], token: string): Promise<VerifiedSignedToken<T>> {
+		return verifySignedTokenWithPrefix<T>(await this.getVerificationKey(), prefixes, token);
 	}
 
 	private getVerificationKey(): Promise<CryptoKey> {

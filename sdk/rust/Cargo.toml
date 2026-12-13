@@ -1,0 +1,19 @@
+[package]
+name = "riralicense"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.88"
+description = "RiraLicense client for online license checks, Ed25519 grants and webhooks"
+license-file = "../LICENSE"
+repository = "https://github.com/rizarudesu/RIRA-License"
+include = ["src/**", "README.md", "Cargo.toml", "Cargo.lock"]
+
+[dependencies]
+base64 = "0.23"
+aws-lc-rs = "1.20"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+time = { version = "0.3", features = ["parsing"] }
+ureq = { version = "3", features = ["json"] }
