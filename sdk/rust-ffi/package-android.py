@@ -22,7 +22,9 @@ target = Path(metadata['target_directory'])
 version = next(p['version'] for p in metadata['packages'] if p['name'] == 'riralicense-ffi')
 archive = target / f'rile-android-v{version}.zip'
 rust_docs = Path(subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip()) / 'share/doc/rust'
-with ZipFile(archive, 'w', ZIP_DEFLATED) as out:
+# Cargo registry files may use Unix epoch timestamps, older than the ZIP format.
+partial = archive.with_suffix('.zip.part')
+with ZipFile(partial, 'w', ZIP_DEFLATED, strict_timestamps=False) as out:
     for name in ['README.md', 'include/rile.h', 'Cargo.lock']:
         out.write(name)
     out.write('../LICENSE', 'LICENSE')
@@ -45,6 +47,7 @@ with ZipFile(archive, 'w', ZIP_DEFLATED) as out:
             raise RuntimeError(f"Missing license for {package['name']}")
         for file in notices:
             out.write(file, f"licenses/{package['name']}-{package['version']}/{file.relative_to(folder)}")
+partial.replace(archive)
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
 archive.with_suffix('.zip.sha256').write_text(f'{digest}  {archive.name}\n')
 print(archive, digest)
