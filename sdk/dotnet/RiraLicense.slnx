@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="RiraLicense/RiraLicense.csproj" />
+  <Project Path="RiraLicense.Tests/RiraLicense.Tests.csproj" />
+</Solution>

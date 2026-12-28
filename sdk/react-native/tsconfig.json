@@ -1,0 +1,9 @@
+{
+  "extends": "../js/tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "outDir": "./dist",
+    "target": "ES2020"
+  },
+  "include": ["src/**/*.ts"]
+}

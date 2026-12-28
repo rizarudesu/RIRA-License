@@ -8,7 +8,7 @@
 
 RiraLicense is a self-hosted software licensing infrastructure platform by **RiraLab**. This public distribution repository provides:
 - **Self-Hosted Docker Compose Stack (`docker-compose.onprem.yml`):** Pre-built container images (`ghcr.io/rizarudesu/rira-license-api` & `ghcr.io/rizarudesu/rira-license-app`), PostgreSQL 17, and Caddy reverse proxy.
-- **Official Client SDKs (`sdk/go/`, `sdk/js/`):** Zero-dependency Go and TypeScript/JavaScript SDKs licensed under **MIT** (`sdk/LICENSE`).
+- **Official client SDKs** for Go, TypeScript/JavaScript, React Native, Rust and .NET are licensed under **MIT** (`sdk/LICENSE`).
 
 ## Quick Start (Self-Hosted Docker Compose)
 
@@ -36,6 +36,10 @@ Open `http://localhost:8080` to complete first-run setup (`/setup`), create your
 
 - **TypeScript / JavaScript (`sdk/js/`):** [`@riralicense/sdk`](sdk/js/README.md)
 - **Go (`sdk/go/`):** [`github.com/rizarudesu/RIRA-License/sdk/go`](sdk/go/README.md)
+- [React Native and Expo (`@riralicense/react-native`)](sdk/react-native/README.md)
+- [Rust (`riralicense`)](sdk/rust/README.md)
+- [Android C/C++ (`rile.h`)](sdk/rust-ffi/README.md) · [JNI example](examples/android-ndk/README.md) · [Bahasa Indonesia](examples/android-ndk/README.id.md)
+- [.NET (`RiraLicense`)](sdk/dotnet/README.md)
 
 ## Licensing & Ownership
 

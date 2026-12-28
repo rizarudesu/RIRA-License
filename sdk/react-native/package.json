@@ -1,0 +1,27 @@
+{
+  "name": "@riralicense/react-native",
+  "version": "1.0.0",
+  "description": "RiraLicense client for React Native and Expo with Ed25519 license verification",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/react-native/src/index.js",
+  "react-native": "./dist/react-native/src/index.js",
+  "types": "./dist/react-native/src/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && bun -e \"require('node:fs').copyFileSync('../LICENSE', 'dist/LICENSE')\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "bun test",
+    "test:dist": "tsc -p test/tsconfig.json && bun test/runtime.mjs"
+  },
+  "dependencies": {
+    "@noble/ed25519": "^3.0.0",
+    "@noble/hashes": "^2.5.0",
+    "@scure/base": "^2.5.1"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

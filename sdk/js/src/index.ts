@@ -3,7 +3,7 @@
 // RiraLicense — Official JS/TS SDK
 // Copyright (C) 2026 RiraLab — Rizaru Desu. All rights reserved.
 
-export { RiraLicense } from './client';
+export { RiraLicense } from './client.js';
 export {
 	OFFLINE_GRANT_PREFIX,
 	VALIDATION_TOKEN_PREFIX,
@@ -13,7 +13,7 @@ export {
 	verifySignedTokenWithPrefix,
 	verifyWebhookSignature,
 	type VerifiedSignedToken
-} from './crypto';
+} from './crypto.js';
 export {
 	RiraLicenseError,
 	type ActivateOptions,
@@ -33,4 +33,4 @@ export {
 	type ValidateOptions,
 	type ValidateResult,
 	type VerifyOfflineOptions
-} from './types';
+} from './types.js';

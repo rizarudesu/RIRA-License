@@ -41,8 +41,10 @@ type ValidateRequest struct {
 	DeviceFingerprint string `json:"deviceFingerprint,omitempty"`
 	DeviceName        string `json:"deviceName,omitempty"`
 	AutoActivate      *bool  `json:"autoActivate,omitempty"`
-	Nonce             string `json:"nonce,omitempty"`
-	ActivationToken   string `json:"activationToken,omitempty"`
+	// RequireActivationProof requires an explicit token and a signed v2 proof without auto-activation.
+	RequireActivationProof bool   `json:"requireActivationProof,omitempty"`
+	Nonce                  string `json:"nonce,omitempty"`
+	ActivationToken        string `json:"activationToken,omitempty"`
 	// SkipSignatureCheck bypasses automatic Ed25519 token verification when true.
 	SkipSignatureCheck bool `json:"-"`
 }
@@ -50,6 +52,7 @@ type ValidateRequest struct {
 // DeviceActivationSummary summarizes device binding state in a validation response.
 type DeviceActivationSummary struct {
 	Bound           bool  `json:"bound"`
+	ProofVerified   bool  `json:"proofVerified,omitempty"`
 	ActivationsUsed int32 `json:"activationsUsed"`
 	ActivationsMax  int32 `json:"activationsMax"`
 }

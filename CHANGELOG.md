@@ -4,6 +4,12 @@ All notable changes to **RiraLicense** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- React Native, Rust and .NET client SDKs with device activation, signed validation and offline Ed25519 grant verification.
+- Shared Go-signed test vectors, integration guides and tests for all three new SDKs.
+
 ## [1.0.0] - 2026-11-29
 
 ### Added
