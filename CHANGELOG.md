@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - React Native, Rust and .NET client SDKs with device activation, signed validation and offline Ed25519 grant verification.
 - Shared Go-signed test vectors, integration guides and tests for all three new SDKs.
+- Android C and C++ bindings (`rile.h`) with a JNI demo, plus Go activation proof checks for protected backend operations.
 
 ## [1.0.0] - 2026-11-29
 
