@@ -6,17 +6,17 @@
 
 **Project Homepage:** [https://license.rira.web.id](https://license.rira.web.id)
 
-RiraLicense is a self-hosted software licensing infrastructure platform by **RiraLab**. This public distribution repository provides:
+RiraLicense is a self-hosted software licensing infrastructure platform by **RIRA Labs**. This public distribution repository provides:
 - **Self-Hosted Docker Compose Stack (`docker-compose.onprem.yml`):** Pre-built container images (`ghcr.io/rizarudesu/rira-license-api` & `ghcr.io/rizarudesu/rira-license-app`), PostgreSQL 17, and Caddy reverse proxy.
-- **Official client SDKs** for Go, TypeScript/JavaScript, React Native, Rust and .NET are licensed under **MIT** (`sdk/LICENSE`).
+- **Official client SDKs** for Go, TypeScript/JavaScript, React Native, Rust, Android C/C++ and .NET are licensed under **MIT** (`sdk/LICENSE`).
 
 ## Quick Start (Self-Hosted Docker Compose)
 
 ```bash
 mkdir -p riralicense && cd riralicense
-curl -fsSLO https://raw.githubusercontent.com/rizarudesu/RIRA-License/main/docker-compose.onprem.yml
-curl -fsSLO https://raw.githubusercontent.com/rizarudesu/RIRA-License/main/Caddyfile.onprem
-curl -fsSLO https://raw.githubusercontent.com/rizarudesu/RIRA-License/main/.env.onprem.example
+curl -fsSLO https://raw.githubusercontent.com/rizarudesu/RIRA-License/env/production/docker-compose.onprem.yml
+curl -fsSLO https://raw.githubusercontent.com/rizarudesu/RIRA-License/env/production/Caddyfile.onprem
+curl -fsSLO https://raw.githubusercontent.com/rizarudesu/RIRA-License/env/production/.env.onprem.example
 cp .env.onprem.example .env
 
 # Generate distinct 32-byte secrets for SESSION_SECRET, TOTP_ENCRYPTION_KEY, and LICENSE_SIGNING_KEY:
