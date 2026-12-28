@@ -556,3 +556,64 @@ func TestValidateNotFoundAndStrictVerifyValidationToken(t *testing.T) {
 		t.Fatalf("expected VerifyValidationToken to reject expired v2 token, got %v", err)
 	}
 }
+
+func TestValidateRequireActivationProof(t *testing.T) {
+	priv, _, info := testKeyPair("proof")
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body ValidateRequest
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			return
+		}
+		if !body.RequireActivationProof || body.AutoActivate == nil || *body.AutoActivate || body.Nonce == "" || body.ActivationToken != "secret" || body.DeviceFingerprint != "fp" {
+			t.Error("missing strict request fields")
+		}
+		now := time.Now().UTC()
+		prefix := ValidationTokenPrefixV2
+		if body.LicenseKey == "V1" {
+			prefix = ValidationTokenPrefix
+		}
+		payload := SignedValidationPayload{Version: prefix, LicenseKey: body.LicenseKey, ProductID: body.ProductID, DeviceFingerprint: body.DeviceFingerprint, Nonce: body.Nonce,
+			IssuedAt: now.Format(time.RFC3339), TokenExpiresAt: now.Add(time.Minute).Format(time.RFC3339), Valid: body.LicenseKey != "DENIED",
+			DeviceActivation: DeviceActivationSummary{Bound: body.LicenseKey != "UNBOUND", ProofVerified: body.LicenseKey != "OLD" && body.LicenseKey != "DENIED"},
+		}
+		// The unsigned envelope always claims proof, even for an older server.
+		_ = json.NewEncoder(w).Encode(ValidateResult{Valid: payload.Valid, DeviceActivation: DeviceActivationSummary{Bound: true, ProofVerified: true}, Token: signPayloadToken(priv, prefix, payload)})
+	}))
+	defer ts.Close()
+	client, err := New(Config{BaseURL: ts.URL, ProductID: "prod", PublicKey: info.PublicKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	auto := true
+	req := ValidateRequest{LicenseKey: "OK", DeviceFingerprint: "fp", ActivationToken: "secret", RequireActivationProof: true, AutoActivate: &auto}
+	ctx := context.Background()
+	if res, err := client.Validate(ctx, req); err != nil || !res.Valid || !res.DeviceActivation.ProofVerified {
+		t.Fatalf("strict validation: %v", err)
+	}
+	for key, want := range map[string]error{"OLD": ErrValidationTokenMismatch, "UNBOUND": ErrValidationTokenMismatch, "V1": ErrInvalidTokenFormat} {
+		req.LicenseKey = key
+		if _, err := client.Validate(ctx, req); !errors.Is(err, want) {
+			t.Errorf("%s: got %v, want %v", key, err, want)
+		}
+	}
+	req.LicenseKey = "DENIED"
+	if res, err := client.Validate(ctx, req); err != nil || res.Valid || res.DeviceActivation.ProofVerified {
+		t.Fatalf("strict denial: %v", err)
+	}
+	req.LicenseKey = "OK"
+	unsigned, _ := New(Config{BaseURL: ts.URL, ProductID: "prod"})
+	if _, err := unsigned.Validate(ctx, req); err == nil {
+		t.Error("accepted unsigned mode")
+	}
+	req.SkipSignatureCheck = true
+	if _, err := client.Validate(ctx, req); err == nil {
+		t.Error("accepted signature bypass")
+	}
+	req.SkipSignatureCheck = false
+	client.setCachedActivationToken("OK", "fp", "secret")
+	req.ActivationToken = ""
+	if _, err := client.Validate(ctx, req); err == nil {
+		t.Error("accepted cached activation token")
+	}
+}

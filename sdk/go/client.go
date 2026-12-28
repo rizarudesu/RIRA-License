@@ -145,7 +145,14 @@ func (c *Client) Validate(ctx context.Context, req ValidateRequest) (*ValidateRe
 	}
 
 	actToken := strings.TrimSpace(req.ActivationToken)
-	if actToken == "" && fp != "" {
+	if req.RequireActivationProof {
+		if !c.verifyOnline || req.SkipSignatureCheck {
+			return nil, errors.New("riralicense: activation proof requires signature verification")
+		}
+		if fp == "" || actToken == "" {
+			return nil, errors.New("riralicense: activation proof requires a device fingerprint and explicit activation token")
+		}
+	} else if actToken == "" && fp != "" {
 		actToken = c.getCachedActivationToken(key, fp)
 	}
 
@@ -159,7 +166,10 @@ func (c *Client) Validate(ctx context.Context, req ValidateRequest) (*ValidateRe
 	if name := strings.TrimSpace(req.DeviceName); name != "" {
 		payload["deviceName"] = name
 	}
-	if req.AutoActivate != nil {
+	if req.RequireActivationProof {
+		payload["requireActivationProof"] = true
+		payload["autoActivate"] = false
+	} else if req.AutoActivate != nil {
 		payload["autoActivate"] = *req.AutoActivate
 	}
 	if nonce != "" {
@@ -179,7 +189,7 @@ func (c *Client) Validate(ctx context.Context, req ValidateRequest) (*ValidateRe
 			return nil, fmt.Errorf("%w: missing signed validation token", ErrInvalidTokenFormat)
 		}
 		allowed := []string{ValidationTokenPrefixV2}
-		if !c.strictV2 {
+		if !c.strictV2 && !req.RequireActivationProof {
 			allowed = append(allowed, ValidationTokenPrefix)
 		}
 		var verified SignedValidationPayload
@@ -222,6 +232,11 @@ func (c *Client) Validate(ctx context.Context, req ValidateRequest) (*ValidateRe
 			return nil, fmt.Errorf("%w: valid", ErrValidationTokenMismatch)
 		}
 
+		// Older servers may ignore requireActivationProof and sign a bound device without checking its token.
+		if req.RequireActivationProof && verified.Valid && (!verified.DeviceActivation.Bound || !verified.DeviceActivation.ProofVerified) {
+			return nil, fmt.Errorf("%w: activation proof", ErrValidationTokenMismatch)
+		}
+
 		// Reconstruct all security-critical fields exclusively from the cryptographically verified payload.
 		res.Valid = verified.Valid
 		res.Status = verified.Status
@@ -239,7 +254,7 @@ func (c *Client) Validate(ctx context.Context, req ValidateRequest) (*ValidateRe
 		res.TokenExpiresAt = verified.TokenExpiresAt
 	}
 
-	if res.ActivationToken != "" && fp != "" {
+	if !req.RequireActivationProof && res.ActivationToken != "" && fp != "" {
 		c.setCachedActivationToken(key, fp, res.ActivationToken)
 	}
 

@@ -38,6 +38,7 @@ Open `http://localhost:8080` to complete first-run setup (`/setup`), create your
 - **Go (`sdk/go/`):** [`github.com/rizarudesu/RIRA-License/sdk/go`](sdk/go/README.md)
 - [React Native and Expo (`@riralicense/react-native`)](sdk/react-native/README.md)
 - [Rust (`riralicense`)](sdk/rust/README.md)
+- [Android C/C++ (`rile.h`)](sdk/rust-ffi/README.md) · [JNI example](examples/android-ndk/README.md) · [Bahasa Indonesia](examples/android-ndk/README.id.md)
 - [.NET (`RiraLicense`)](sdk/dotnet/README.md)
 
 ## Licensing & Ownership

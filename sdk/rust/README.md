@@ -1,5 +1,7 @@
 # riralicense
 
+[Panduan Android: Rust, C, dan C++](../../examples/android-ndk/README.id.md)
+
 A blocking Rust client for RiraLicense. Use Rust 1.88 or later with a native build toolchain for AWS-LC. Call the network methods on a worker thread in async or GUI applications.
 
 ## Install from source

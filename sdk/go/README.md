@@ -86,6 +86,12 @@ _, err = client.Deactivate(ctx, riralicense.DeactivateRequest{
 })
 ```
 
+### Backend activation proof
+
+For each protected operation set `ValidateRequest.RequireActivationProof: true`, pass the caller's `DeviceFingerprint` and `ActivationToken` explicitly, and leave `Nonce` empty for a fresh SDK nonce. Pin the workspace public key, workspace ID and product ID. Check `err == nil`, `result.Valid` and the required entitlement before returning protected data.
+
+Deploy the server from this revision or later first: it must support `requireActivationProof` and sign `deviceActivation.proofVerified` in `rira_val_v2`. Earlier servers with v2 alone are insufficient. Strict validation disables auto-activation and bypasses the SDK activation cache. Missing or mismatched stored credentials are denied; a signed success without both `bound` and `proofVerified` is an SDK error. The activation token is a copyable bearer credential, not hardware attestation. Use HTTPS; the nonce binds the validation response, not the business request.
+
 ### Configuration Options
 - `StrictV2`: Reject legacy `rira_val_v1` tokens and require `rira_val_v2` claims (`workspaceId`, `productId`, `nonce`, `tokenExpiresAt`).
 - `ValidationMaxAge`: Maximum accepted age for legacy `rira_val_v1` tokens without `tokenExpiresAt` (default: `5m`, clock skew tolerance: `30s`).
